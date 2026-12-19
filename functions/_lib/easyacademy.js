@@ -187,3 +187,16 @@ export function cellsToEvents(cells, lectureCodes) {
     }
     return events.sort((a, b) => a.start - b.start);
 }
+
+/**
+ * Drops years/curricula with no teachings and no published lessons (leftovers the
+ * portal keeps, e.g. a year moved to a new course code), then courses and
+ * departments left empty. Returns a new catalog.
+ */
+export function dropEmptyEntries(catalog) {
+    const corsi = catalog.corsi
+        .map((c) => ({ ...c, anni: c.anni.filter((a) => a.lezioni.length > 0 || a.disponibile !== false) }))
+        .filter((c) => c.anni.length > 0);
+    const used = new Set(corsi.map((c) => c.dip));
+    return { ...catalog, corsi, dipartimenti: catalog.dipartimenti.filter((d) => used.has(d.id)) };
+}

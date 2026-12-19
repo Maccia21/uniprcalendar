@@ -70,3 +70,25 @@ test("falls back to the raw code for unknown departments", async () => {
     const { departmentName } = await import("../functions/_lib/easyacademy.js");
     assert.equal(departmentName("nuovo_dip"), "nuovo_dip");
 });
+
+test("drops empty leftover years, then empty courses and departments", async () => {
+    const { dropEmptyEntries } = await import("../functions/_lib/easyacademy.js");
+    const catalog = {
+        aa: 2026,
+        dipartimenti: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+        corsi: [
+            { code: "3000", dip: "a", anni: [
+                { value: "GEN|2", lezioni: [], disponibile: false },
+                { value: "GEN|3", lezioni: [{ code: "x" }], disponibile: true },
+            ] },
+            { code: "5137", dip: "a", anni: [{ value: "GEN|1", lezioni: [{ code: "y" }], disponibile: false }] },
+            { code: "9", dip: "b", anni: [{ value: "X|1", lezioni: [], disponibile: false }] },
+            { code: "10", dip: "a", anni: [{ value: "Z|1", lezioni: [] }] },
+        ],
+    };
+    const out = dropEmptyEntries(catalog);
+    assert.deepEqual(out.corsi.map((c) => c.code), ["3000", "5137", "10"]);
+    assert.deepEqual(out.corsi[0].anni.map((a) => a.value), ["GEN|3"]);
+    assert.deepEqual(out.dipartimenti, [{ id: "a", label: "A" }]);
+    assert.equal(catalog.corsi[0].anni.length, 2, "input is not mutated");
+});

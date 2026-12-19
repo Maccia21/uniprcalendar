@@ -7,7 +7,7 @@
 import { writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PORTAL_URL, buildCatalog, currentAcademicYear, fetchCells } from "../functions/_lib/easyacademy.js";
+import { PORTAL_URL, buildCatalog, currentAcademicYear, dropEmptyEntries, fetchCells } from "../functions/_lib/easyacademy.js";
 
 const OUT_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "data", "catalog.json");
 const CHECK_CONCURRENCY = 4;
@@ -45,14 +45,16 @@ async function main() {
     const aa = yearArg ? Number(yearArg) : currentAcademicYear();
     console.log(`Scarico il catalogo UNIPR per l'a.a. ${aa}/${aa + 1}...`);
 
-    const catalog = { ...buildCatalog(await fetchCombo(aa), aa), generato: new Date().toISOString() };
-    if (catalog.corsi.length === 0) {
+    const portal = { ...buildCatalog(await fetchCombo(aa), aa), generato: new Date().toISOString() };
+    if (portal.corsi.length === 0) {
         throw new Error("Catalogo vuoto: il portale non ha ancora pubblicato i corsi per questo anno");
     }
     if (!args.includes("--skip-check")) {
         console.log("Controllo quali orari sono pubblicati...");
-        await markAvailability(catalog);
+        await markAvailability(portal);
     }
+    // Only after the check: without it every entry counts as published and nothing is dropped.
+    const catalog = dropEmptyEntries(portal);
 
     await mkdir(dirname(OUT_FILE), { recursive: true });
     await writeFile(OUT_FILE, JSON.stringify(catalog));
